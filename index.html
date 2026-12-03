@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zipf &amp; Gibrat City Size Simulator</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --panel: #f8fafc;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #64748b;
+      --blue: #2563eb;
+      --btn-bg: #e2e8f0;
+      --btn-hover: #cbd5e1;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 14px 18px 20px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .container {
+      max-width: 1340px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+
+    .kpi-card {
+      background: var(--panel);
+      border: 1.2px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      text-align: center;
+    }
+
+    .kpi-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0.02em;
+      margin-bottom: 5px;
+    }
+
+    .kpi-val {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .plots-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    .plot-wrap {
+      width: 100%;
+      height: 415px;
+      position: relative;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .controls-row {
+      display: grid;
+      grid-template-columns: 1.1fr 1.1fr 0.95fr 0.85fr 1.05fr;
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    .col-stack {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .input-item {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .input-item label {
+      font-size: 13px;
+      color: #1e293b;
+      white-space: nowrap;
+    }
+
+    .input-item input[type="text"] {
+      width: 88px;
+      height: 30px;
+      padding: 3px 7px;
+      font-size: 13px;
+      background: #f1f5f9;
+      border: 1px solid #94a3b8;
+      border-radius: 3px;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .radio-group {
+      border: 1px solid #475569;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 12px;
+      background: #ffffff;
+    }
+
+    .radio-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .radio-label input[type="radio"] {
+      margin: 0;
+      cursor: pointer;
+    }
+
+    .btn {
+      height: 32px;
+      border: 1px solid #64748b;
+      border-radius: 3px;
+      background: var(--btn-bg);
+      color: var(--text);
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .btn:hover {
+      background: var(--btn-hover);
+    }
+
+    .btn.active {
+      background: #dbeafe;
+      border-color: var(--blue);
+      font-weight: 600;
+    }
+
+    .flips-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .flips-line label {
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .flips-line input[type="text"] {
+      width: 72px;
+      height: 32px;
+      padding: 3px 7px;
+      font-size: 13px;
+      background: #f1f5f9;
+      border: 1px solid #94a3b8;
+      border-radius: 3px;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .flips-line .btn {
+      flex: 1;
+    }
+
+    .btn-pair {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-pair .btn {
+      flex: 1;
+    }
+
+    @media (max-width: 1024px) {
+      .plots-row {
+        grid-template-columns: 1fr;
+      }
+      .controls-row {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 600px) {
+      .kpi-row {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .controls-row {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="kpi-row">
+      <div class="kpi-card">
+        <div class="kpi-label">SIMULATED FLIPS</div>
+        <div class="kpi-val" id="kpi-flips">0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">ZIPF EXPONENT (ζ)</div>
+        <div class="kpi-val" id="kpi-zeta">-</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">PARETO EXPONENT (α)</div>
+        <div class="kpi-val" id="kpi-alpha">-</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">FLOOR / ACTUAL SPEED</div>
+        <div class="kpi-val" id="kpi-floor">-</div>
+      </div>
+    </div>
+
+    <div class="plots-row">
+      <div class="plot-wrap">
+        <canvas id="scatter-canvas"></canvas>
+      </div>
+      <div class="plot-wrap">
+        <canvas id="bar-canvas"></canvas>
+      </div>
+    </div>
+
+    <div class="controls-row">
+      <div class="col-stack">
+        <div class="input-item">
+          <label for="box-shock">Shock (±%)</label>
+          <input id="box-shock" type="text" value="3" />
+        </div>
+        <div class="input-item">
+          <label for="box-speed">Speed (flips/s)</label>
+          <input id="box-speed" type="text" value="1000" />
+        </div>
+        <div class="input-item">
+          <label for="box-batch">Batch (flips/fr)</label>
+          <input id="box-batch" type="text" value="200" />
+        </div>
+      </div>
+
+      <div class="col-stack">
+        <div class="input-item">
+          <label for="box-n">Cities (N)</label>
+          <input id="box-n" type="text" value="1000" />
+        </div>
+        <div class="input-item">
+          <label for="box-s0">Initial S0</label>
+          <input id="box-s0" type="text" value="10000" />
+        </div>
+        <div class="input-item">
+          <label for="box-smin">Floor S_min</label>
+          <input id="box-smin" type="text" value="500" />
+        </div>
+      </div>
+
+      <div class="radio-group">
+        <label class="radio-label">
+          <input type="radio" name="render-mode" value="single" />
+          <span>1 Frame = 1 Flip</span>
+        </label>
+        <label class="radio-label">
+          <input type="radio" name="render-mode" value="batch" checked />
+          <span>Batch (Skip frames)</span>
+        </label>
+      </div>
+
+      <div class="radio-group">
+        <label class="radio-label">
+          <input type="radio" name="model-mode" value="gabaix" checked />
+          <span>Gabaix (Floor)</span>
+        </label>
+        <label class="radio-label">
+          <input type="radio" name="model-mode" value="gibrat" />
+          <span>Pure Gibrat</span>
+        </label>
+      </div>
+
+      <div class="col-stack">
+        <button class="btn" id="btn-start">Start / Pause</button>
+        <div class="flips-line">
+          <label for="box-flips">Flips</label>
+          <input id="box-flips" type="text" value="500" />
+          <button class="btn" id="btn-run">+Run</button>
+        </div>
+        <div class="btn-pair">
+          <button class="btn" id="btn-step1">+1 Flip</button>
+          <button class="btn" id="btn-reset">Reset</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function formatPop(val) {
+      if (val >= 1e9 || (val > 0 && val < 1)) return val.toExponential(2);
+      if (val >= 1e6) return (val / 1e6).toFixed(2) + "M";
+      if (val >= 1e4) return Math.round(val).toLocaleString("en-US");
+      return val.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    }
+
+    function parseNum(text, fallback, minVal, maxVal) {
+      const val = Number(String(text).trim().replace(",", "."));
+      if (!Number.isFinite(val)) return fallback;
+      return Math.max(minVal, Math.min(maxVal, val));
+    }
+
+    function initCities(nCities, s0) {
+      const arr = new Float64Array(nCities);
+      arr.fill(s0);
+      return arr;
+    }
+
+    function runFlips(pops, nSteps, shockPct, useFloor, sMin) {
+      const n = pops.length;
+      const delta = shockPct / 100.0;
+      const up = 1.0 + delta;
+      const down = 1.0 - delta;
+
+      for (let t = 0; t < nSteps; t++) {
+        for (let i = 0; i < n; i++) {
+          let v = pops[i] * (Math.random() < 0.5 ? up : down);
+          if (useFloor) {
+            if (v < sMin) v = sMin;
+          } else {
+            if (v < 1e-300) v = 1e-300;
+            else if (v > 1e300) v = 1e300;
+          }
+          pops[i] = v;
+        }
+      }
+    }
+
+    function computeMetrics(pops, useFloor, sMin) {
+      const n = pops.length;
+      const sortedPops = Float64Array.from(pops);
+      sortedPops.sort((a, b) => b - a);
+
+      const topK = Math.max(20, Math.floor(n / 4));
+      let sumX = 0, sumY = 0;
+      for (let i = 0; i < topK; i++) {
+        sumX += Math.log10(i + 1);
+        sumY += Math.log10(Math.max(sortedPops[i], 1e-300));
+      }
+      const meanX = sumX / topK;
+      const meanY = sumY / topK;
+
+      let num = 0, den = 0;
+      for (let i = 0; i < topK; i++) {
+        const dx = Math.log10(i + 1) - meanX;
+        const dy = Math.log10(Math.max(sortedPops[i], 1e-300)) - meanY;
+        num += dx * dy;
+        den += dx * dx;
+      }
+      const slope = den > 0 ? num / den : -1;
+      const zeta = Math.max(0.01, -slope);
+      const alpha = 1.0 + 1.0 / zeta;
+
+      let onFloor = 0;
+      if (useFloor) {
+        const thresh = sMin + 1e-6;
+        for (let i = 0; i < n; i++) {
+          if (sortedPops[i] <= thresh) onFloor++;
+        }
+      }
+
+      return { sortedPops, zeta, alpha, onFloor };
+    }
+
+    const state = {
+      nCities: 1000,
+      s0: 10000.0,
+      sMin: 500.0,
+      shockPct: 3.0,
+      targetSpeed: 1000.0,
+      batchSize: 200,
+      customFlips: 500,
+      everyFlip: false,
+      useFloor: true,
+      running: false,
+      steps: 0,
+      pops: initCities(1000, 10000.0),
+      lastTick: null,
+      flipAcc: 0.0,
+      barXlim: null,
+      actualFps: 0.0,
+      fpsCount: 0,
+      fpsT0: performance.now(),
+    };
+
+    const kpiFlips = document.getElementById("kpi-flips");
+    const kpiZeta = document.getElementById("kpi-zeta");
+    const kpiAlpha = document.getElementById("kpi-alpha");
+    const kpiFloor = document.getElementById("kpi-floor");
+
+    const boxShock = document.getElementById("box-shock");
+    const boxSpeed = document.getElementById("box-speed");
+    const boxBatch = document.getElementById("box-batch");
+    const boxN = document.getElementById("box-n");
+    const boxS0 = document.getElementById("box-s0");
+    const boxSmin = document.getElementById("box-smin");
+    const boxFlips = document.getElementById("box-flips");
+
+    const btnStart = document.getElementById("btn-start");
+    const btnRun = document.getElementById("btn-run");
+    const btnStep1 = document.getElementById("btn-step1");
+    const btnReset = document.getElementById("btn-reset");
+
+    const scatterCanvas = document.getElementById("scatter-canvas");
+    const barCanvas = document.getElementById("bar-canvas");
+    const sCtx = scatterCanvas.getContext("2d");
+    const bCtx = barCanvas.getContext("2d");
+
+    const SUP = { "-": "⁻", "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹" };
+    function pow10Str(e) {
+      if (e >= -9 && e <= 12) return "10" + String(e).split("").map(c => SUP[c] || c).join("");
+      return "1e" + e;
+    }
+
+    function prepCanvas(canvas, ctx) {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      const w = Math.max(120, Math.round(rect.width));
+      const h = Math.max(120, Math.round(rect.height));
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { w, h };
+    }
+
+    function drawScatter(sortedPops) {
+      const { w, h } = prepCanvas(scatterCanvas, sCtx);
+      sCtx.clearRect(0, 0, w, h);
+
+      const pad = { l: 64, r: 16, t: 30, b: 42 };
+      const pw = w - pad.l - pad.r;
+      const ph = h - pad.t - pad.b;
+      const n = state.nCities;
+
+      let yMin, yMax;
+      if (state.useFloor) {
+        yMin = Math.min(state.sMin * 0.5, sortedPops[n - 1] * 0.5);
+        yMax = Math.max(n * state.sMin * 2.5, sortedPops[0] * 1.5, state.s0 * 2.0);
+      } else {
+        yMin = Math.max(1e-300, sortedPops[n - 1] * 0.5);
+        yMax = Math.max(1e-299, sortedPops[0] * 1.5);
+        if (yMax / yMin < 10) {
+          yMin *= 0.3;
+          yMax *= 3.0;
+        }
+      }
+
+      const logXMin = 0;
+      const logXMax = Math.log10(Math.max(2, n));
+      const logYMin = Math.log10(yMin);
+      const logYMax = Math.log10(yMax);
+
+      const xOf = r => pad.l + ((Math.log10(r) - logXMin) / (logXMax - logXMin)) * pw;
+      const yOf = s => pad.t + ph - ((Math.log10(Math.max(s, 1e-300)) - logYMin) / (logYMax - logYMin)) * ph;
+
+      sCtx.fillStyle = "#0f172a";
+      sCtx.font = "bold 13.5px sans-serif";
+      sCtx.textAlign = "center";
+      sCtx.fillText("Rank-Size Distribution (Log-Log)", pad.l + pw / 2, 18);
+
+      sCtx.font = "11px sans-serif";
+      for (let e = Math.floor(logXMin); e <= Math.ceil(logXMax); e++) {
+        const val = Math.pow(10, e);
+        if (val >= 1 && val <= n * 1.0001) {
+          const x = xOf(val);
+          sCtx.strokeStyle = "#cbd5e1";
+          sCtx.setLineDash([2, 3]);
+          sCtx.beginPath();
+          sCtx.moveTo(x, pad.t);
+          sCtx.lineTo(x, pad.t + ph);
+          sCtx.stroke();
+
+          sCtx.fillStyle = "#334155";
+          sCtx.textAlign = "center";
+          sCtx.fillText(pow10Str(e), x, pad.t + ph + 16);
+        }
+      }
+
+      const minEY = Math.floor(logYMin);
+      const maxEY = Math.ceil(logYMax);
+      const stepEY = Math.max(1, Math.ceil((maxEY - minEY) / 8));
+      for (let e = minEY; e <= maxEY; e++) {
+        const val = Math.pow(10, e);
+        if (val >= yMin && val <= yMax) {
+          const y = yOf(val);
+          sCtx.strokeStyle = "#cbd5e1";
+          sCtx.setLineDash([2, 3]);
+          sCtx.beginPath();
+          sCtx.moveTo(pad.l, y);
+          sCtx.lineTo(pad.l + pw, y);
+          sCtx.stroke();
+
+          if ((e - minEY) % stepEY === 0) {
+            sCtx.fillStyle = "#334155";
+            sCtx.textAlign = "right";
+            sCtx.fillText(pow10Str(e), pad.l - 6, y + 4);
+          }
+        }
+      }
+      sCtx.setLineDash([]);
+
+      sCtx.save();
+      sCtx.beginPath();
+      sCtx.rect(pad.l, pad.t, pw, ph);
+      sCtx.clip();
+
+      sCtx.fillStyle = "rgba(37, 99, 235, 0.75)";
+      for (let i = 0; i < n; i++) {
+        sCtx.beginPath();
+        sCtx.arc(xOf(i + 1), yOf(sortedPops[i]), 2.2, 0, Math.PI * 2);
+        sCtx.fill();
+      }
+
+      if (state.useFloor) {
+        sCtx.strokeStyle = "#dc2626";
+        sCtx.lineWidth = 1.8;
+        sCtx.setLineDash([6, 4]);
+        sCtx.beginPath();
+        sCtx.moveTo(xOf(1), yOf(n * state.sMin));
+        sCtx.lineTo(xOf(n), yOf(state.sMin));
+        sCtx.stroke();
+
+        const yFl = yOf(state.sMin);
+        sCtx.strokeStyle = "#16a34a";
+        sCtx.lineWidth = 1.8;
+        sCtx.setLineDash([2, 4]);
+        sCtx.beginPath();
+        sCtx.moveTo(pad.l, yFl);
+        sCtx.lineTo(pad.l + pw, yFl);
+        sCtx.stroke();
+        sCtx.setLineDash([]);
+      }
+      sCtx.restore();
+
+      sCtx.strokeStyle = "#334155";
+      sCtx.lineWidth = 1;
+      sCtx.strokeRect(pad.l, pad.t, pw, ph);
+
+      sCtx.fillStyle = "#1e293b";
+      sCtx.font = "12px sans-serif";
+      sCtx.textAlign = "center";
+      sCtx.fillText("Rank (R) [log scale]", pad.l + pw / 2, h - 8);
+
+      sCtx.save();
+      sCtx.translate(15, pad.t + ph / 2);
+      sCtx.rotate(-Math.PI / 2);
+      sCtx.fillText("Population (S) [log scale]", 0, 0);
+      sCtx.restore();
+
+      const lw = 162, lh = state.useFloor ? 62 : 24;
+      const lx = pad.l + pw - lw - 8, ly = pad.t + 8;
+      sCtx.fillStyle = "rgba(255,255,255,0.92)";
+      sCtx.strokeStyle = "#cbd5e1";
+      sCtx.fillRect(lx, ly, lw, lh);
+      sCtx.strokeRect(lx, ly, lw, lh);
+
+      sCtx.font = "11px sans-serif";
+      sCtx.textAlign = "left";
+      sCtx.fillStyle = "#2563eb";
+      sCtx.beginPath();
+      sCtx.arc(lx + 13, ly + 12, 2.6, 0, Math.PI * 2);
+      sCtx.fill();
+      sCtx.fillStyle = "#1e293b";
+      sCtx.fillText("Simulated Cities", lx + 24, ly + 16);
+
+      if (state.useFloor) {
+        sCtx.strokeStyle = "#dc2626";
+        sCtx.lineWidth = 1.8;
+        sCtx.setLineDash([5, 3]);
+        sCtx.beginPath();
+        sCtx.moveTo(lx + 5, ly + 30);
+        sCtx.lineTo(lx + 20, ly + 30);
+        sCtx.stroke();
+        sCtx.fillStyle = "#1e293b";
+        sCtx.fillText("Theoretical Zipf (ζ = 1)", lx + 24, ly + 34);
+
+        sCtx.strokeStyle = "#16a34a";
+        sCtx.setLineDash([2, 3]);
+        sCtx.beginPath();
+        sCtx.moveTo(lx + 5, ly + 48);
+        sCtx.lineTo(lx + 20, ly + 48);
+        sCtx.stroke();
+        sCtx.setLineDash([]);
+        sCtx.fillText("Minimum Floor (S_min)", lx + 24, ly + 52);
+      }
+    }
+
+    function drawBarplot(sortedPops) {
+      const { w, h } = prepCanvas(barCanvas, bCtx);
+      bCtx.clearRect(0, 0, w, h);
+
+      const pad = { l: 44, r: 18, t: 30, b: 42 };
+      const pw = w - pad.l - pad.r;
+      const ph = h - pad.t - pad.b;
+
+      const s1 = Math.max(sortedPops[0], 1e-300);
+      if (state.barXlim === null || s1 > state.barXlim * 0.90 || s1 < state.barXlim * 0.35) {
+        state.barXlim = s1 * 1.32;
+      }
+      const xLim = state.barXlim;
+      const xOf = v => pad.l + (v / xLim) * pw;
+
+      bCtx.fillStyle = "#0f172a";
+      bCtx.font = "bold 13.5px sans-serif";
+      bCtx.textAlign = "center";
+      bCtx.fillText("Top 12 Cities — Population vs. Ideal Zipf", pad.l + pw / 2, 18);
+
+      const nTicks = 5;
+      bCtx.font = "11px sans-serif";
+      for (let i = 0; i <= nTicks; i++) {
+        const val = (xLim * i) / nTicks;
+        const x = xOf(val);
+        if (i > 0) {
+          bCtx.strokeStyle = "#cbd5e1";
+          bCtx.setLineDash([2, 3]);
+          bCtx.beginPath();
+          bCtx.moveTo(x, pad.t);
+          bCtx.lineTo(x, pad.t + ph);
+          bCtx.stroke();
+        }
+        bCtx.fillStyle = "#334155";
+        bCtx.textAlign = "center";
+        const lbl = val >= 1e6 ? (val / 1e6).toFixed(2) + "M" : val >= 1e9 ? val.toExponential(1) : Math.round(val).toLocaleString("en-US");
+        bCtx.fillText(lbl, x, pad.t + ph + 16);
+      }
+      bCtx.setLineDash([]);
+
+      const topN = Math.min(12, sortedPops.length);
+      const rowH = ph / 12;
+      const barH = rowH * 0.62;
+
+      for (let i = 0; i < topN; i++) {
+        const rank = i + 1;
+        const pop = sortedPops[i];
+        const idealPop = s1 / rank;
+        const cy = pad.t + (i + 0.5) * rowH;
+
+        bCtx.fillStyle = "#1e293b";
+        bCtx.font = "11.5px sans-serif";
+        bCtx.textAlign = "right";
+        bCtx.fillText("#" + rank, pad.l - 7, cy + 4);
+
+        const barW = Math.max(0.5, (pop / xLim) * pw);
+        bCtx.fillStyle = "rgba(37, 99, 235, 0.82)";
+        bCtx.fillRect(pad.l, cy - barH / 2, barW, barH);
+
+        const ix = xOf(idealPop);
+        bCtx.strokeStyle = "#dc2626";
+        bCtx.lineWidth = 2.6;
+        bCtx.beginPath();
+        bCtx.moveTo(ix, cy - barH * 0.62);
+        bCtx.lineTo(ix, cy + barH * 0.62);
+        bCtx.stroke();
+
+        bCtx.fillStyle = "#334155";
+        bCtx.font = "10.5px sans-serif";
+        bCtx.textAlign = "left";
+        bCtx.fillText(formatPop(pop), Math.max(pad.l + barW, ix) + 6, cy + 4);
+      }
+
+      bCtx.strokeStyle = "#334155";
+      bCtx.lineWidth = 1;
+      bCtx.strokeRect(pad.l, pad.t, pw, ph);
+
+      bCtx.fillStyle = "#1e293b";
+      bCtx.font = "12px sans-serif";
+      bCtx.textAlign = "center";
+      bCtx.fillText("Population (Inhabitants)", pad.l + pw / 2, h - 8);
+
+      const lw = 186, lh = 44;
+      const lx = pad.l + pw - lw - 8, ly = pad.t + ph - lh - 8;
+      bCtx.fillStyle = "rgba(255,255,255,0.92)";
+      bCtx.strokeStyle = "#cbd5e1";
+      bCtx.fillRect(lx, ly, lw, lh);
+      bCtx.strokeRect(lx, ly, lw, lh);
+
+      bCtx.strokeStyle = "#dc2626";
+      bCtx.lineWidth = 2.6;
+      bCtx.beginPath();
+      bCtx.moveTo(lx + 14, ly + 7);
+      bCtx.lineTo(lx + 14, ly + 20);
+      bCtx.stroke();
+
+      bCtx.fillStyle = "#1e293b";
+      bCtx.font = "11px sans-serif";
+      bCtx.textAlign = "left";
+      bCtx.fillText("Ideal Zipf (S_1 / R)", lx + 26, ly + 17);
+
+      bCtx.fillStyle = "rgba(37, 99, 235, 0.82)";
+      bCtx.fillRect(lx + 8, ly + 27, 13, 9);
+      bCtx.fillStyle = "#1e293b";
+      bCtx.fillText("Simulated Population (S_R)", lx + 26, ly + 35);
+    }
+
+    function refreshPlot() {
+      const stats = computeMetrics(state.pops, state.useFloor, state.sMin);
+      kpiFlips.textContent = state.steps.toLocaleString("en-US");
+      kpiZeta.textContent = stats.zeta.toFixed(2);
+      kpiAlpha.textContent = stats.alpha < 99 ? stats.alpha.toFixed(2) : "∞";
+
+      const fpsTag = state.running ? ` (${Math.round(state.actualFps)} fps)` : ""; kpiFloor.textContent = state.useFloor ? `${stats.onFloor.toLocaleString("en-US")} floor${fpsTag}` : `Min ${formatPop
