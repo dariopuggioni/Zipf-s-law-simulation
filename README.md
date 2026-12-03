@@ -6,11 +6,11 @@ To explain this pattern, this project simulates the step-by-step dynamics of two
 * **Pure Gibrat Model:** Cities grow or shrink independently each period by random percentage shocks proportional to their current size, producing a log-normal distribution whose variance expands endlessly over time.
 * **Gabaix Model (Reflected Gibrat):** Introduces a lower population bound ($S_{\min}$) acting as a reflecting barrier; preventing cities from shrinking indefinitely stabilizes the upper tail into a stationary power-law distribution that converges toward Zipf's Law ($\zeta = 1$).
 
-## Run in your browser (GitHub Codespaces)
+## Run locally
 
-[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/dariopuggioni/Zipf-s-law-simulation)
-
-All dependencies and the graphical desktop environment are configured automatically. Once the Codespace finishes loading, run:
+Clone the repository and launch the simulator:
 
 ```bash
+git clone [https://github.com/dariopuggioni/Zipf-s-law-simulation.git](https://github.com/dariopuggioni/Zipf-s-law-simulation.git)
+cd Zipf-s-law-simulation
 python3 app.py
