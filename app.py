@@ -166,7 +166,7 @@ btn_reset = Button(fig.add_axes([0.889, 0.045, 0.086, 0.045]), "Reset")
 radio_artists = [
     c for rb in (radio_render, radio_model) for c in rb.ax.get_children() if c.get_animated()
 ]
-blitter = FastBlitter(fig, [*kpi_boxes, scatter, *bars, ideal_markers, *bar_labels, *radio_artists])
+blitter = FastBlitter(fig, [*kpi_boxes, scatter, ideal_line, *bars, ideal_markers, *bar_labels, *radio_artists])
 
 
 def refresh_plot():
@@ -188,9 +188,12 @@ def refresh_plot():
     if full_redraw:
         ax_scatter.set_xlim(1, n)
 
+    if not ideal_line.get_visible():
+        ideal_line.set_visible(True)
+        full_redraw = True
+
     if state["use_floor"]:
-        if not ideal_line.get_visible():
-            ideal_line.set_visible(True)
+        if not floor_line.get_visible():
             floor_line.set_visible(True)
             full_redraw = True
         ideal_line.set_data(cur_ranks, (n * state["s_min"]) / cur_ranks)
@@ -198,10 +201,11 @@ def refresh_plot():
         y_min = min(state["s_min"] * 0.5, sorted_pops[-1] * 0.5)
         y_max = max(n * state["s_min"] * 2.5, sorted_pops[0] * 1.5, state["s0"] * 2.0)
     else:
-        if ideal_line.get_visible():
-            ideal_line.set_visible(False)
+        if floor_line.get_visible():
             floor_line.set_visible(False)
             full_redraw = True
+        s1_ref = max(float(sorted_pops[0]), 1e-300)
+        ideal_line.set_data(cur_ranks, s1_ref / cur_ranks)
         y_min = max(1e-300, sorted_pops[-1] * 0.5)
         y_max = max(1e-299, sorted_pops[0] * 1.5)
         if y_max / y_min < 10:
