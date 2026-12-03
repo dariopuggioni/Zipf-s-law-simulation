@@ -791,4 +791,112 @@
       if (newSmin !== state.sMin) {
         state.sMin = newSmin;
         if (state.useFloor) {
-          for (let i = 0; i < state.pops.length;
+          for (let i = 0; i < state.pops.length; i++) {
+            if (state.pops[i] < state.sMin) state.pops[i] = state.sMin;
+          }
+        }
+      }
+    }
+
+    function resetSimulation() {
+      state.running = false;
+      btnStart.classList.remove("active");
+      state.lastTick = null;
+      state.flipAcc = 0.0;
+      state.barXlim = null;
+      state.steps = 0;
+      syncLiveInputs();
+      state.nCities = Math.round(parseNum(boxN.value, state.nCities, 20, 20000));
+      state.s0 = parseNum(boxS0.value, state.s0, 1.0, 1e12);
+      state.pops = initCities(state.nCities, state.s0);
+      refreshPlot();
+    }
+
+    [boxShock, boxSpeed, boxBatch, boxSmin].forEach(function (el) {
+      el.addEventListener("change", function () {
+        syncLiveInputs();
+        state.flipAcc = 0.0;
+        refreshPlot();
+      });
+      el.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") {
+          syncLiveInputs();
+          state.flipAcc = 0.0;
+          refreshPlot();
+        }
+      });
+    });
+
+    [boxN, boxS0].forEach(function (el) {
+      el.addEventListener("change", resetSimulation);
+      el.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") resetSimulation();
+      });
+    });
+
+    boxFlips.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && !state.running) {
+        syncLiveInputs();
+        advanceAndDraw(state.customFlips);
+      }
+    });
+
+    document.querySelectorAll('input[name="render-mode"]').forEach(function (r) {
+      r.addEventListener("change", function (e) {
+        syncLiveInputs();
+        state.everyFlip = e.target.value === "single";
+        state.flipAcc = 0.0;
+      });
+    });
+
+    document.querySelectorAll('input[name="model-mode"]').forEach(function (r) {
+      r.addEventListener("change", function (e) {
+        syncLiveInputs();
+        state.useFloor = e.target.value === "gabaix";
+        if (state.useFloor) {
+          for (let i = 0; i < state.pops.length; i++) {
+            if (state.pops[i] < state.sMin) state.pops[i] = state.sMin;
+          }
+        }
+        state.barXlim = null;
+        refreshPlot();
+      });
+    });
+
+    btnStart.addEventListener("click", function () {
+      syncLiveInputs();
+      state.running = !state.running;
+      btnStart.classList.toggle("active", state.running);
+      state.lastTick = state.running ? performance.now() : null;
+      state.flipAcc = 0.0;
+      state.fpsCount = 0;
+      state.fpsT0 = performance.now();
+      if (state.running) {
+        requestAnimationFrame(onFrame);
+      } else {
+        refreshPlot();
+      }
+    });
+
+    btnStep1.addEventListener("click", function () {
+      if (!state.running) {
+        syncLiveInputs();
+        advanceAndDraw(1);
+      }
+    });
+
+    btnRun.addEventListener("click", function () {
+      if (!state.running) {
+        syncLiveInputs();
+        advanceAndDraw(state.customFlips);
+      }
+    });
+
+    btnReset.addEventListener("click", resetSimulation);
+    window.addEventListener("resize", refreshPlot);
+    window.addEventListener("load", refreshPlot);
+
+    refreshPlot();
+  </script>
+</body>
+</html>
