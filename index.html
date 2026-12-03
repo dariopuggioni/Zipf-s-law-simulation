@@ -548,15 +548,24 @@
         sCtx.fill();
       }
 
-      if (state.useFloor) {
-        sCtx.strokeStyle = "#dc2626";
-        sCtx.lineWidth = 1.8;
-        sCtx.setLineDash([6, 4]);
-        sCtx.beginPath();
-        sCtx.moveTo(xOf(1), yOf(n * state.sMin));
-        sCtx.lineTo(xOf(n), yOf(state.sMin));
-        sCtx.stroke();
+      const s1Ref = Math.max(sortedPops[0], 1e-300);
+      sCtx.strokeStyle = "#dc2626";
+      sCtx.lineWidth = 1.8;
+      sCtx.setLineDash([6, 4]);
+      sCtx.beginPath();
+      const stepsLine = 60;
+      for (let k = 0; k <= stepsLine; k++) {
+        const frac = k / stepsLine;
+        const r = Math.pow(10, logXMin + frac * (logXMax - logXMin));
+        const zVal = state.useFloor ? (n * state.sMin) / r : s1Ref / r;
+        const px = xOf(r);
+        const py = yOf(zVal);
+        if (k === 0) sCtx.moveTo(px, py);
+        else sCtx.lineTo(px, py);
+      }
+      sCtx.stroke();
 
+      if (state.useFloor) {
         const yFl = yOf(state.sMin);
         sCtx.strokeStyle = "#16a34a";
         sCtx.lineWidth = 1.8;
@@ -565,8 +574,8 @@
         sCtx.moveTo(pad.l, yFl);
         sCtx.lineTo(pad.l + pw, yFl);
         sCtx.stroke();
-        sCtx.setLineDash([]);
       }
+      sCtx.setLineDash([]);
       sCtx.restore();
 
       sCtx.strokeStyle = "#334155";
@@ -584,7 +593,7 @@
       sCtx.fillText("Population (S) [log scale]", 0, 0);
       sCtx.restore();
 
-      const lw = 162, lh = state.useFloor ? 62 : 24;
+      const lw = 162, lh = state.useFloor ? 62 : 44;
       const lx = pad.l + pw - lw - 8, ly = pad.t + 8;
       sCtx.fillStyle = "rgba(255,255,255,0.92)";
       sCtx.strokeStyle = "#cbd5e1";
@@ -600,17 +609,18 @@
       sCtx.fillStyle = "#1e293b";
       sCtx.fillText("Simulated Cities", lx + 24, ly + 16);
 
-      if (state.useFloor) {
-        sCtx.strokeStyle = "#dc2626";
-        sCtx.lineWidth = 1.8;
-        sCtx.setLineDash([5, 3]);
-        sCtx.beginPath();
-        sCtx.moveTo(lx + 5, ly + 30);
-        sCtx.lineTo(lx + 20, ly + 30);
-        sCtx.stroke();
-        sCtx.fillStyle = "#1e293b";
-        sCtx.fillText("Theoretical Zipf (ζ = 1)", lx + 24, ly + 34);
+      sCtx.strokeStyle = "#dc2626";
+      sCtx.lineWidth = 1.8;
+      sCtx.setLineDash([5, 3]);
+      sCtx.beginPath();
+      sCtx.moveTo(lx + 5, ly + 30);
+      sCtx.lineTo(lx + 20, ly + 30);
+      sCtx.stroke();
+      sCtx.setLineDash([]);
+      sCtx.fillStyle = "#1e293b";
+      sCtx.fillText("Theoretical Zipf (ζ = 1)", lx + 24, ly + 34);
 
+      if (state.useFloor) {
         sCtx.strokeStyle = "#16a34a";
         sCtx.setLineDash([2, 3]);
         sCtx.beginPath();
