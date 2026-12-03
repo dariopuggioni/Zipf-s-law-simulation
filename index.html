@@ -74,12 +74,13 @@
     .plot-wrap {
       width: 100%;
       height: 415px;
+      min-height: 360px;
       position: relative;
     }
 
     canvas {
       width: 100%;
-      height: 100%;
+      height: 415px;
       display: block;
     }
 
@@ -244,10 +245,10 @@
 
     <div class="plots-row">
       <div class="plot-wrap">
-        <canvas id="scatter-canvas"></canvas>
+        <canvas id="scatter-canvas" width="640" height="415"></canvas>
       </div>
       <div class="plot-wrap">
-        <canvas id="bar-canvas"></canvas>
+        <canvas id="bar-canvas" width="640" height="415"></canvas>
       </div>
     </div>
 
@@ -305,15 +306,15 @@
       </div>
 
       <div class="col-stack">
-        <button class="btn" id="btn-start">Start / Pause</button>
+        <button type="button" class="btn" id="btn-start">Start / Pause</button>
         <div class="flips-line">
           <label for="box-flips">Flips</label>
           <input id="box-flips" type="text" value="500" />
-          <button class="btn" id="btn-run">+Run</button>
+          <button type="button" class="btn" id="btn-run">+Run</button>
         </div>
         <div class="btn-pair">
-          <button class="btn" id="btn-step1">+1 Flip</button>
-          <button class="btn" id="btn-reset">Reset</button>
+          <button type="button" class="btn" id="btn-step1">+1 Flip</button>
+          <button type="button" class="btn" id="btn-reset">Reset</button>
         </div>
       </div>
     </div>
@@ -361,8 +362,8 @@
 
     function computeMetrics(pops, useFloor, sMin) {
       const n = pops.length;
-      const sortedPops = Float64Array.from(pops);
-      sortedPops.sort((a, b) => b - a);
+      const sortedPops = new Float64Array(pops);
+      sortedPops.sort(function (a, b) { return b - a; });
 
       const topK = Math.max(20, Math.floor(n / 4));
       let sumX = 0, sumY = 0;
@@ -441,15 +442,15 @@
 
     const SUP = { "-": "⁻", "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹" };
     function pow10Str(e) {
-      if (e >= -9 && e <= 12) return "10" + String(e).split("").map(c => SUP[c] || c).join("");
+      if (e >= -9 && e <= 12) return "10" + String(e).split("").map(function (c) { return SUP[c] || c; }).join("");
       return "1e" + e;
     }
 
     function prepCanvas(canvas, ctx) {
       const dpr = window.devicePixelRatio || 1;
       const rect = canvas.getBoundingClientRect();
-      const w = Math.max(120, Math.round(rect.width));
-      const h = Math.max(120, Math.round(rect.height));
+      const w = rect.width > 50 ? Math.round(rect.width) : 620;
+      const h = rect.height > 50 ? Math.round(rect.height) : 415;
       if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
         canvas.width = Math.round(w * dpr);
         canvas.height = Math.round(h * dpr);
@@ -459,7 +460,8 @@
     }
 
     function drawScatter(sortedPops) {
-      const { w, h } = prepCanvas(scatterCanvas, sCtx);
+      const dims = prepCanvas(scatterCanvas, sCtx);
+      const w = dims.w, h = dims.h;
       sCtx.clearRect(0, 0, w, h);
 
       const pad = { l: 64, r: 16, t: 30, b: 42 };
@@ -485,8 +487,8 @@
       const logYMin = Math.log10(yMin);
       const logYMax = Math.log10(yMax);
 
-      const xOf = r => pad.l + ((Math.log10(r) - logXMin) / (logXMax - logXMin)) * pw;
-      const yOf = s => pad.t + ph - ((Math.log10(Math.max(s, 1e-300)) - logYMin) / (logYMax - logYMin)) * ph;
+      function xOf(r) { return pad.l + ((Math.log10(r) - logXMin) / (logXMax - logXMin)) * pw; }
+      function yOf(s) { return pad.t + ph - ((Math.log10(Math.max(s, 1e-300)) - logYMin) / (logYMax - logYMin)) * ph; }
 
       sCtx.fillStyle = "#0f172a";
       sCtx.font = "bold 13.5px sans-serif";
@@ -621,7 +623,8 @@
     }
 
     function drawBarplot(sortedPops) {
-      const { w, h } = prepCanvas(barCanvas, bCtx);
+      const dims = prepCanvas(barCanvas, bCtx);
+      const w = dims.w, h = dims.h;
       bCtx.clearRect(0, 0, w, h);
 
       const pad = { l: 44, r: 18, t: 30, b: 42 };
@@ -633,7 +636,7 @@
         state.barXlim = s1 * 1.32;
       }
       const xLim = state.barXlim;
-      const xOf = v => pad.l + (v / xLim) * pw;
+      function xOf(v) { return pad.l + (v / xLim) * pw; }
 
       bCtx.fillStyle = "#0f172a";
       bCtx.font = "bold 13.5px sans-serif";
@@ -733,4 +736,59 @@
       kpiZeta.textContent = stats.zeta.toFixed(2);
       kpiAlpha.textContent = stats.alpha < 99 ? stats.alpha.toFixed(2) : "∞";
 
-      const fpsTag = state.running ? ` (${Math.round(state.actualFps)} fps)` : ""; kpiFloor.textContent = state.useFloor ? `${stats.onFloor.toLocaleString("en-US")} floor${fpsTag}` : `Min ${formatPop
+      const fpsTag = state.running ? " (" + Math.round(state.actualFps) + " fps)" : "";
+      kpiFloor.textContent = state.useFloor
+        ? stats.onFloor.toLocaleString("en-US") + " floor" + fpsTag
+        : "Min " + formatPop(stats.sortedPops[stats.sortedPops.length - 1]) + fpsTag;
+
+      drawScatter(stats.sortedPops);
+      drawBarplot(stats.sortedPops);
+    }
+
+    function advanceAndDraw(nFlips) {
+      runFlips(state.pops, nFlips, state.shockPct, state.useFloor, state.sMin);
+      state.steps += nFlips;
+
+      state.fpsCount += 1;
+      const now = performance.now();
+      if (now - state.fpsT0 >= 500) {
+        state.actualFps = state.fpsCount / ((now - state.fpsT0) / 1000);
+        state.fpsCount = 0;
+        state.fpsT0 = now;
+      }
+
+      refreshPlot();
+    }
+
+    function onFrame(now) {
+      if (!state.running) return;
+      if (state.lastTick === null) {
+        state.lastTick = now;
+      } else {
+        const dt = (now - state.lastTick) / 1000;
+        state.lastTick = now;
+
+        if (state.everyFlip) {
+          state.flipAcc += dt * state.targetSpeed;
+          if (state.flipAcc >= 1.0) {
+            state.flipAcc = Math.min(state.flipAcc - 1.0, 1.0);
+            advanceAndDraw(1);
+          }
+        } else {
+          advanceAndDraw(state.batchSize);
+        }
+      }
+      requestAnimationFrame(onFrame);
+    }
+
+    function syncLiveInputs() {
+      state.shockPct = parseNum(boxShock.value, state.shockPct, 0.1, 99.0);
+      state.targetSpeed = parseNum(boxSpeed.value, state.targetSpeed, 1.0, 2000.0);
+      state.batchSize = Math.round(parseNum(boxBatch.value, state.batchSize, 1, 10000));
+      state.customFlips = Math.round(parseNum(boxFlips.value, state.customFlips, 1, 100000));
+
+      const newSmin = parseNum(boxSmin.value, state.sMin, 1.0, 1e12);
+      if (newSmin !== state.sMin) {
+        state.sMin = newSmin;
+        if (state.useFloor) {
+          for (let i = 0; i < state.pops.length;
